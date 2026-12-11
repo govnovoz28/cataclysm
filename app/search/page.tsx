@@ -4,7 +4,6 @@ import Image from 'next/image';
 import type { Metadata } from 'next';
 import { Orbitron } from 'next/font/google';
 import type { Post } from '@/types';
-import { getImageUrl } from '@/utils/imageUrl';
 
 const orbitron = Orbitron({
   subsets: ['latin'],
@@ -37,6 +36,28 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
       follow: false,
     }
   };
+}
+
+function getTitleClass(title: string) {
+  const clean = title.trim();
+  const len = clean.length;
+  const maxWordLen = clean
+    ? Math.max(...clean.split(/\s+/).map((w) => w.length))
+    : 0;
+
+  if (len > 95 || maxWordLen > 22) {
+    return "text-base leading-snug tracking-normal";
+  }
+  if (len > 70 || maxWordLen > 18) {
+    return "text-lg leading-[1.2] tracking-normal";
+  }
+  if (len > 45 || maxWordLen > 15) {
+    return "text-xl leading-[1.15] tracking-tight";
+  }
+  if (len > 28 || maxWordLen > 12) {
+    return "text-2xl leading-[1.1] tracking-tight";
+  }
+  return "text-3xl leading-[1.05] tracking-tight";
 }
 
 export default async function SearchPage({ searchParams }: Props) {
@@ -95,20 +116,13 @@ export default async function SearchPage({ searchParams }: Props) {
                 const categoryName = catData?.title || post.category || 'POST';
                 const categorySlug = catData?.slug; 
 
-                const titleLength = post.title.length;
                 const viewsCount = post.views || 0;
-                
-                let titleClass = "text-3xl leading-[0.9] tracking-tight"; 
-                if (titleLength > 80) {
-                  titleClass = "text-xl leading-snug tracking-wide";
-                } else if (titleLength > 40) {
-                  titleClass = "text-2xl leading-none";
-                }
+                const titleClass = getTitleClass(post.title);
 
                 return (
                   <article 
                     key={post.id} 
-                    className="group flex flex-col bg-theme-card border border-neutral-900 hover:border-neutral-700 transition-colors duration-300 relative"
+                    className="group flex flex-col bg-theme-card border border-neutral-900 hover:border-neutral-700 transition-colors duration-300 relative min-w-0"
                   >
                     <Link 
                       href={`/post/${post.slug || post.id}`} 
@@ -116,7 +130,7 @@ export default async function SearchPage({ searchParams }: Props) {
                     >
                       {post.image_url ? (
                         <Image 
-                          src={getImageUrl(post.image_url)} 
+                          src={post.image_url} 
                           alt={post.title}
                           fill
                           className="object-cover grayscale transition-transform duration-700 group-hover:scale-105 group-hover:grayscale-0"
@@ -149,7 +163,7 @@ export default async function SearchPage({ searchParams }: Props) {
                         </div>
                     )}
 
-                    <div className="p-6 flex flex-col flex-grow">
+                    <div className="p-6 flex flex-col flex-grow min-w-0">
                       <div className="flex items-center text-xs font-mono uppercase tracking-widest gap-2 mb-3 w-full text-neutral-500 flex-wrap">
                         <span>{date}</span>
                         <span className="text-neutral-700">/</span>
@@ -195,8 +209,8 @@ export default async function SearchPage({ searchParams }: Props) {
                         </span>
                       </div>
 
-                      <Link href={`/post/${post.slug || post.id}`} className="block w-full mb-4">
-                        <h2 className={`font-serif font-bold uppercase text-theme-text group-hover:text-white transition-colors line-clamp-3 ${titleClass}`}>
+                      <Link href={`/post/${post.slug || post.id}`} className="block w-full mb-4 min-w-0">
+                        <h2 className={`font-serif font-bold uppercase text-theme-text group-hover:text-white transition-colors line-clamp-3 break-words ${titleClass}`}>
                           {post.title}
                         </h2>
                       </Link>
