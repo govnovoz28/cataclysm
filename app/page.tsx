@@ -1,15 +1,36 @@
 import { createServerClient } from '@supabase/ssr'
 import Link from 'next/link';
-import { getImageUrl } from '@/utils/imageUrl'
 import Image from 'next/image'; 
 import HeroSlider from '@/components/heroslider';
 import Header from '@/components/header';
 import AuthorLink from '@/components/author-link';
 import type { Post, Category } from '@/types';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 const POSTS_PER_PAGE = 6;
+
+function getTitleClass(title: string) {
+  const clean = title.trim();
+  const len = clean.length;
+  const maxWordLen = clean
+    ? Math.max(...clean.split(/\s+/).map((w) => w.length))
+    : 0;
+
+  if (len > 95 || maxWordLen > 22) {
+    return "text-base leading-snug tracking-normal";
+  }
+  if (len > 70 || maxWordLen > 18) {
+    return "text-lg leading-[1.2] tracking-normal";
+  }
+  if (len > 45 || maxWordLen > 15) {
+    return "text-xl leading-[1.15] tracking-tight";
+  }
+  if (len > 28 || maxWordLen > 12) {
+    return "text-2xl leading-[1.1] tracking-tight";
+  }
+  return "text-3xl leading-[1.05] tracking-tight";
+}
 
 export default async function Home({
   searchParams,
@@ -75,7 +96,21 @@ export default async function Home({
     return [1, '...', current - 2, current - 1, current, current + 1, current + 2, '...', total];
   };
 
+  const getMobilePageNumbers = (current: number, total: number) => {
+    if (total <= 5) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    if (current <= 3) {
+      return [1, 2, 3, '...', total];
+    }
+    if (current >= total - 2) {
+      return [1, '...', total - 2, total - 1, total];
+    }
+    return [1, '...', current, '...', total];
+  };
+
   const pageNumbers = getPageNumbers(currentPage, totalPages);
+  const mobilePageNumbers = getMobilePageNumbers(currentPage, totalPages);
 
   return (
     <div 
@@ -100,10 +135,7 @@ export default async function Home({
 
         {posts && posts.length > 0 ? (
           <>
-            <div 
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-12"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '3rem 1.5rem' }}
-            >
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-12">
               {posts.map((post) => {
                 const date = new Date(post.created_at).toLocaleDateString('ru-RU', {
                   day: 'numeric', month: 'long', year: 'numeric'
@@ -113,20 +145,13 @@ export default async function Home({
                 const catData = Array.isArray(post.categories) ? post.categories[0] : post.categories;
                 const categoryName = catData?.title || post.category || 'POST';
                 
-                const titleLength = post.title.length;
-                const viewsCount = post.views || 0; 
-
-                let titleClass = "text-3xl leading-[0.9] tracking-tight"; 
-                if (titleLength > 80) {
-                  titleClass = "text-xl leading-snug tracking-wide";
-                } else if (titleLength > 40) {
-                  titleClass = "text-2xl leading-none";
-                }
+                const viewsCount = post.views || 0;
+                const titleClass = getTitleClass(post.title);
 
                 return (
                   <article 
                     key={post.id} 
-                    className="group flex flex-col bg-theme-card border border-neutral-900 hover:border-neutral-700 transition-colors duration-300 relative"
+                    className="group flex flex-col bg-theme-card border border-neutral-900 hover:border-neutral-700 transition-colors duration-300 relative min-w-0"
                     style={{ backgroundColor: 'rgb(var(--theme-card))', borderColor: 'rgb(var(--color-neutral-900))' }}
                   >
                     <Link 
@@ -145,7 +170,7 @@ export default async function Home({
 
                       {post.image_url ? (
                         <Image 
-                          src={getImageUrl(post.image_url)}
+                          src={post.image_url} 
                           alt={post.title}
                           fill
                           className="object-cover grayscale transition-transform duration-700 group-hover:scale-105 group-hover:grayscale-0"
@@ -158,7 +183,7 @@ export default async function Home({
                       )}
                     </Link>
 
-                    <div className="p-6 flex flex-col flex-grow">
+                    <div className="p-6 flex flex-col flex-grow min-w-0">
                       <div className="flex items-center text-xs font-mono uppercase tracking-widest gap-2 mb-3 w-full text-neutral-500 flex-wrap">
                         <span>{date}</span>
                         <span className="text-neutral-700">/</span>
@@ -204,8 +229,8 @@ export default async function Home({
                         </span>
                       </div>
 
-                      <Link href={`/post/${post.slug || post.id}`} className="block w-full mb-4">
-                        <h2 className={`font-serif font-bold uppercase text-theme-text group-hover:text-white transition-colors line-clamp-3 ${titleClass}`}>
+                      <Link href={`/post/${post.slug || post.id}`} className="block w-full mb-4 min-w-0">
+                        <h2 className={`font-serif font-bold uppercase text-theme-text group-hover:text-white transition-colors line-clamp-3 break-words ${titleClass}`}>
                           {post.title}
                         </h2>
                       </Link>
@@ -226,25 +251,51 @@ export default async function Home({
             </div>
 
             <div className="mt-20 pt-8 border-t border-neutral-900 font-mono text-xs uppercase tracking-widest w-full">
-              <div className="flex justify-between items-center w-full max-w-[700px] mx-auto gap-2 md:gap-4">
+              <div className="flex justify-between items-center w-full max-w-[700px] mx-auto gap-1.5 sm:gap-2 md:gap-4">
                 {hasPrevPage ? (
                   <Link 
                     href={`/?page=${currentPage - 1}`}
-                    className="w-16 md:w-32 h-10 flex items-center justify-center text-neutral-400 hover:text-white transition-colors border border-neutral-800 hover:border-neutral-500 shrink-0"
+                    className="w-10 sm:w-16 md:w-24 lg:w-32 h-9 sm:h-10 flex items-center justify-center text-neutral-400 hover:text-white transition-colors border border-neutral-800 hover:border-neutral-500 shrink-0"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 sm:w-5 sm:h-5">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 15.75 3 12m0 0 3.75-3.75M3 12h18" />
                     </svg>
                   </Link>
                 ) : (
-                  <span className="w-16 md:w-32 h-10 flex items-center justify-center text-neutral-800 border border-neutral-900 cursor-not-allowed shrink-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                  <span className="w-10 sm:w-16 md:w-24 lg:w-32 h-9 sm:h-10 flex items-center justify-center text-neutral-800 border border-neutral-900 cursor-not-allowed shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 sm:w-5 sm:h-5">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 15.75 3 12m0 0 3.75-3.75M3 12h18" />
                     </svg>
                   </span>
                 )}
 
-                <div className="flex justify-center items-center gap-2 flex-wrap">
+                <div className="flex md:hidden justify-center items-center gap-1 sm:gap-2">
+                  {mobilePageNumbers.map((page, index) => {
+                    if (page === '...') {
+                      return (
+                        <span key={`m-ellipsis-${index}`} className="w-5 sm:w-8 h-9 sm:h-10 flex items-center justify-center text-neutral-500 select-none shrink-0">
+                          ...
+                        </span>
+                      );
+                    }
+
+                    return (
+                      <Link
+                        key={`m-${page}`}
+                        href={`/?page=${page}`}
+                        className={`w-8 h-9 sm:w-10 sm:h-10 flex items-center justify-center transition-colors border shrink-0 ${
+                          page === currentPage
+                            ? 'bg-neutral-200 text-black border-neutral-200'
+                            : 'text-neutral-400 hover:text-white border-neutral-800 hover:border-neutral-500'
+                        }`}
+                      >
+                        {page}
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:flex justify-center items-center gap-2">
                   {pageNumbers.map((page, index) => {
                     if (page === '...') {
                       return (
@@ -273,15 +324,15 @@ export default async function Home({
                 {hasNextPage ? (
                   <Link 
                     href={`/?page=${currentPage + 1}`}
-                    className="w-16 md:w-32 h-10 flex items-center justify-center text-neutral-400 hover:text-white transition-colors border border-neutral-800 hover:border-neutral-500 shrink-0"
+                    className="w-10 sm:w-16 md:w-24 lg:w-32 h-9 sm:h-10 flex items-center justify-center text-neutral-400 hover:text-white transition-colors border border-neutral-800 hover:border-neutral-500 shrink-0"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 sm:w-5 sm:h-5">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 8.25 21 12m0 0-3.75 3.75M21 12H3" />
                     </svg>
                   </Link>
                 ) : (
-                  <span className="w-16 md:w-32 h-10 flex items-center justify-center text-neutral-800 border border-neutral-900 cursor-not-allowed shrink-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                  <span className="w-10 sm:w-16 md:w-24 lg:w-32 h-9 sm:h-10 flex items-center justify-center text-neutral-800 border border-neutral-900 cursor-not-allowed shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 sm:w-5 sm:h-5">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 8.25 21 12m0 0-3.75 3.75M21 12H3" />
                     </svg>
                   </span>
